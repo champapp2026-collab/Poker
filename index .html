@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Poker Night</title>
+    <meta name="theme-color" content="#0a1f14">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" id="manifest-link">
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script>
+    if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    const manifest={name:"Poker Night",short_name:"Poker",start_url:"./",display:"standalone",background_color:"#0a1f14",theme_color:"#0a1f14",icons:[{src:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%230a1f14' width='100' height='100' rx='20'/><text x='50' y='68' text-anchor='middle' font-size='55'>🃏</text></svg>",sizes:"512x512",type:"image/svg+xml"}]};
+    document.addEventListener('DOMContentLoaded',()=>{document.getElementById('manifest-link').setAttribute('href',URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/json'})))});
+    </script>
+    <style>
+        :root{--felt:#1a472a;--felt-dark:#0a1f14;--felt-light:#2d6b45;--gold:#f0d060;--gold-dim:#c4a33a;--green:#4caf50;--red:#e74c3c;--blue:#3B82F6;--orange:#FF6B00;--purple:#8B5CF6;--text:#e8e0d0;--text-dim:#7fa888;--text-bright:#f4f0e8;--card-bg:rgba(16,46,28,0.9);--border:rgba(45,107,69,0.5);--border-b:#2d6b45;--bar-h:68px;}
+        *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+        body{font-family:'DM Sans',-apple-system,sans-serif;background:var(--felt-dark);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+        body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,rgba(45,107,69,0.12) 0%,transparent 70%);}
+        .hidden{display:none !important}
+        h1,h2,h3{font-family:'Playfair Display',Georgia,serif;}
+        .card{background:var(--card-bg);border:1px solid var(--border);border-radius:16px;padding:20px;backdrop-filter:blur(8px);}
+        .btn{background:linear-gradient(135deg,var(--felt-light),var(--felt));color:var(--gold);border:1.5px solid var(--border-b);padding:14px 24px;border-radius:12px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:0.95rem;cursor:pointer;transition:all 0.15s;width:100%;}
+        .btn:active{transform:scale(0.97);}
+        .btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold-dim));color:var(--felt-dark);border:none;font-weight:800;}
+        .btn-ghost{background:transparent;color:var(--text-dim);border:1px solid var(--border);}
+        input,select{background:rgba(0,0,0,0.3);border:1px solid var(--border);color:var(--text-bright);padding:12px 14px;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:1rem;width:100%;}
+        input::placeholder{color:rgba(127,168,136,0.5);}
+        input:focus,select:focus{outline:none;border-color:var(--gold);}
+        label{display:block;font-size:0.8rem;color:var(--text-dim);margin-bottom:6px;font-weight:500;}
+        .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:100;background:linear-gradient(180deg,rgba(10,31,20,0.97),rgba(10,31,20,1));border-top:1px solid var(--border);display:flex;height:var(--bar-h);padding-bottom:env(safe-area-inset-bottom,0);backdrop-filter:blur(20px);}
+        .nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;color:var(--text-dim);transition:all 0.2s;font-size:0.6rem;font-weight:600;letter-spacing:0.3px;border:none;background:none;padding:8px 0;position:relative;}
+        .nav-icon{font-size:1.25rem;transition:transform 0.2s;}
+        .nav-item.active{color:var(--gold);}
+        .nav-item.active .nav-icon{transform:scale(1.15);}
+        .nav-item.active::before{content:'';position:absolute;top:-1px;left:20%;right:20%;height:2px;background:var(--gold);border-radius:0 0 2px 2px;}
+        .section{display:none;max-width:600px;margin:0 auto;padding:16px 16px calc(var(--bar-h) + 24px);}
+        .section.active{display:block;animation:fadeIn 0.2s ease;}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+        .suit-red{color:var(--red);}.suit-white{color:#e0e0e0;}
+        .ace{display:flex;flex-direction:column;align-items:center;justify-content:center;width:28px;height:38px;background:linear-gradient(135deg,#fff,#e8e0d0);border-radius:4px;font-weight:900;font-size:0.55rem;line-height:1;color:#1a1a2e;flex-shrink:0;box-shadow:0 2px 6px rgba(0,0,0,0.3);}
+        .ace.red{color:var(--red);}
+        .player-card{background:rgba(0,0,0,0.18);border-radius:12px;padding:12px;margin-bottom:8px;border:1px solid var(--border);transition:all 0.2s;}
+        .player-card.paid{border-color:var(--green);}
+        .summary-bar{background:linear-gradient(135deg,rgba(0,0,0,0.25),rgba(0,0,0,0.1));border:1.5px solid var(--border-b);border-radius:14px;padding:14px;margin:12px 0;}
+        .hand-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;border-bottom:1px solid rgba(45,107,69,0.15);}
+        .hand-row:active{background:rgba(255,255,255,0.03);}
+        .hand-rank{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--gold-dim));color:var(--felt-dark);font-weight:900;font-size:0.65rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+        .hand-name{font-weight:700;font-size:0.82rem;color:var(--text-bright);}
+        .hand-cards{font-size:0.78rem;margin-top:1px;letter-spacing:1px;}
+        .hand-detail{font-size:0.72rem;color:var(--text-dim);margin-top:5px;padding:7px;background:rgba(0,0,0,0.2);border-radius:6px;}
+        .history-item{background:rgba(0,0,0,0.12);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;}
+        .lb-row{display:flex;align-items:center;gap:12px;padding:13px 14px;background:rgba(0,0,0,0.12);border:1px solid var(--border);border-radius:12px;margin-bottom:8px;}
+        .lb-row.first{border-color:var(--gold);background:rgba(240,208,96,0.06);}
+        .lb-pos{font-family:'Playfair Display',serif;font-weight:900;font-size:1.3rem;color:var(--gold);min-width:30px;text-align:center;}
+        .stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:12px 0;}
+        .stat-box{background:rgba(0,0,0,0.15);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center;}
+        .stat-value{font-family:'Playfair Display',serif;font-size:1.5rem;font-weight:900;color:var(--gold);}
+        .stat-label{font-size:0.65rem;color:var(--text-dim);margin-top:4px;font-weight:500;letter-spacing:0.5px;text-transform:uppercase;}
+        .badge{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;font-size:0.72rem;font-weight:600;}
+        .badge-fire{background:rgba(239,68,68,0.15);color:#ef4444;border:1px solid rgba(239,68,68,0.3);}
+        .badge-ice{background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3);}
+        .badge-gold{background:rgba(240,208,96,0.15);color:var(--gold);border:1px solid rgba(240,208,96,0.3);}
+        .timer-display{font-family:'Playfair Display',serif;font-size:4.5rem;font-weight:900;text-align:center;color:var(--text-bright);letter-spacing:4px;text-shadow:0 0 40px rgba(240,208,96,0.15);}
+        .timer-display.warning{color:var(--orange);animation:pulse 1s infinite;}
+        .timer-display.danger{color:var(--red);animation:pulse 0.5s infinite;}
+        @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.6}}
+        .blind-level{text-align:center;padding:16px;background:rgba(0,0,0,0.2);border-radius:12px;border:1px solid var(--border);}
+        .blind-amount{font-family:'Playfair Display',serif;font-size:2rem;font-weight:900;color:var(--gold);}
+        .blind-label{font-size:0.7rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-top:4px;}
+        .countdown-card{text-align:center;padding:24px 20px;background:linear-gradient(135deg,rgba(240,208,96,0.04),transparent);border:1.5px solid rgba(240,208,96,0.2);border-radius:16px;}
+        .countdown-value{font-family:'Playfair Display',serif;font-size:2.2rem;font-weight:900;color:var(--gold);}
+        .countdown-unit{font-size:0.65rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;}
+        .empty-state{text-align:center;padding:40px 20px;color:var(--text-dim);}
+        .empty-suits{font-size:2rem;margin-bottom:10px;opacity:0.3;letter-spacing:8px;}
+        .confetti{position:fixed;width:10px;height:10px;z-index:9999;pointer-events:none;animation:cFall linear forwards;}
+        @keyframes cFall{0%{transform:translateY(-10vh) rotate(0deg);opacity:1}100%{transform:translateY(110vh) rotate(720deg);opacity:0}}
+        .profile-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+        .profile-btn{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;border:2px solid var(--border);background:rgba(0,0,0,0.2);cursor:pointer;text-align:left;transition:all 0.15s;}
+        .profile-btn:active{transform:scale(0.97);}
+        .profile-btn.last{border-color:var(--gold);background:rgba(240,208,96,0.05);}
+        .profile-avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.1rem;color:#1a1a2e;flex-shrink:0;}
+        .app-header{text-align:center;padding:14px 16px 0;}
+        .app-header h1{font-size:1.3rem;color:var(--gold);letter-spacing:2px;}
+        .header-meta{font-size:0.72rem;color:var(--text-dim);margin-top:3px;}
+        ::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:transparent;}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+        .h2h-card{background:rgba(0,0,0,0.12);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;}
+        .h2h-vs{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+        .h2h-player{text-align:center;flex:1;}
+        .h2h-score{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:900;}
+        .sub-tabs{display:flex;gap:6px;margin-bottom:14px;}
+        .sub-tab{flex:1;padding:9px 8px;text-align:center;font-size:0.78rem;font-weight:700;color:var(--text-dim);cursor:pointer;border-radius:10px;border:1px solid var(--border);background:transparent;transition:all 0.15s;}
+        .sub-tab.active{background:linear-gradient(135deg,var(--gold),var(--gold-dim));color:var(--felt-dark);border-color:var(--gold);}
+    </style>
+</head>
+<body>
+<!-- GROUP CODE -->
+<div id="group-code-screen" style="max-width:440px;margin:0 auto;padding:20px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;">
+    <div style="text-align:center;margin-bottom:40px;">
+        <div style="font-size:3.5rem;margin-bottom:8px;">🃏</div>
+        <h1 style="font-size:2.2rem;color:var(--gold);letter-spacing:2px;">POKER NIGHT</h1>
+        <p style="color:var(--text-dim);font-size:0.85rem;margin-top:6px;letter-spacing:1px;">Track · Bet · Win</p>
+    </div>
+    <div class="card" style="text-align:center;padding:30px 24px;">
+        <h2 style="margin:0 0 8px;color:var(--text-bright);font-size:1.2rem;">Enter Group Code</h2>
+        <p style="color:var(--text-dim);font-size:0.8rem;margin:0 0 24px;">Same code as your Champion of Champions group.</p>
+        <input type="password" id="group-code-input" placeholder="Enter your group code" style="text-align:center;font-size:1.1rem;letter-spacing:2px;padding:16px;margin-bottom:16px;" onkeypress="if(event.key==='Enter')submitGroupCode()">
+        <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin-bottom:24px;">
+            <input type="checkbox" id="show-code" onchange="document.getElementById('group-code-input').type=this.checked?'text':'password'" style="width:auto;margin:0;">
+            <label for="show-code" style="color:var(--text-dim);font-size:0.8rem;margin:0;cursor:pointer;">Show code</label>
+        </div>
+        <button class="btn btn-gold" onclick="submitGroupCode()">Deal Me In 🃏</button>
+    </div>
+</div>
+
+<!-- LOGIN -->
+<div id="login-screen" class="hidden" style="max-width:440px;margin:0 auto;padding:20px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;">
+    <div style="text-align:center;margin-bottom:30px;">
+        <div style="font-size:3rem;">🃏</div>
+        <h1 style="font-size:1.8rem;color:var(--gold);letter-spacing:2px;">POKER NIGHT</h1>
+    </div>
+    <div class="card" style="padding:28px 24px;">
+        <div id="login-form">
+            <h2 style="margin:0 0 20px;color:var(--text-bright);font-size:1.1rem;text-align:center;">Who's at the table?</h2>
+            <div id="profile-buttons-grid" class="profile-grid"></div>
+            <div id="no-profiles-msg" class="hidden" style="text-align:center;padding:20px;color:var(--text-dim);font-size:0.9rem;">No profiles yet — create one below 👇</div>
+            <div style="position:relative;text-align:center;margin:24px 0;"><div style="border-top:1px solid var(--border);position:absolute;top:50%;left:0;right:0;"></div><span style="background:var(--card-bg);padding:0 16px;position:relative;color:var(--text-dim);font-size:0.8rem;">new player?</span></div>
+            <button class="btn btn-ghost" onclick="document.getElementById('login-form').classList.add('hidden');document.getElementById('create-form').classList.remove('hidden')">+ Create New Profile</button>
+        </div>
+        <div id="create-form" class="hidden">
+            <h2 style="margin:0 0 20px;color:var(--text-bright);font-size:1.1rem;text-align:center;">Create Profile</h2>
+            <div style="margin-bottom:16px;"><label>Your Name</label><input type="text" id="new-user-name" placeholder="Enter your first name" style="padding:14px;"></div>
+            <div style="margin-bottom:24px;"><label>Email <span style="color:var(--text-dim);">(optional)</span></label><input type="email" id="new-user-email" placeholder="your@email.com" style="padding:14px;"></div>
+            <button class="btn btn-gold" onclick="createProfile()" style="margin-bottom:10px;">Create & Join 🚀</button>
+            <button class="btn btn-ghost" onclick="document.getElementById('create-form').classList.add('hidden');document.getElementById('login-form').classList.remove('hidden')">← Back</button>
+        </div>
+    </div>
+    <div style="text-align:center;margin-top:16px;"><button onclick="changeGroupCode()" style="background:none;border:none;color:var(--text-dim);font-size:0.75rem;cursor:pointer;text-decoration:underline;">Switch group code</button></div>
+</div>
+
+<!-- MAIN APP -->
+<div id="main-app" class="hidden">
+    <div class="app-header">
+        <h1>♠ POKER NIGHT ♥</h1>
+        <div class="header-meta">
+            <span id="user-display" style="color:var(--text);font-weight:700;"></span>
+            · <span id="fb-status">⏳</span>
+            · <button onclick="logoutUser()" style="background:none;border:none;color:var(--text-dim);font-size:0.72rem;cursor:pointer;text-decoration:underline;">Logout</button>
+        </div>
+    </div>
+
+    <!-- PLAY -->
+    <div id="tab-play" class="section active">
+        <div id="countdown-section" class="hidden" style="margin-bottom:14px;">
+            <div class="countdown-card">
+                <div style="font-size:0.7rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Next Poker Night</div>
+                <div style="display:flex;justify-content:center;gap:16px;margin-bottom:6px;">
+                    <div><div class="countdown-value" id="cd-d">0</div><div class="countdown-unit">Days</div></div>
+                    <div><div class="countdown-value" id="cd-h">0</div><div class="countdown-unit">Hrs</div></div>
+                    <div><div class="countdown-value" id="cd-m">0</div><div class="countdown-unit">Min</div></div>
+                </div>
+                <div id="cd-text" style="font-size:0.78rem;color:var(--text-dim);"></div>
+            </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <button class="btn" onclick="togglePanel('rules')" style="flex:1;font-size:0.78rem;padding:10px;">📜 Rules</button>
+            <button class="btn" onclick="togglePanel('hands')" style="flex:1;font-size:0.78rem;padding:10px;">🂡 Hands</button>
+        </div>
+        <div id="rules-panel" class="hidden" style="margin-bottom:14px;">
+            <div class="card" style="max-height:320px;overflow-y:auto;font-size:0.82rem;">
+                <div style="text-align:center;margin-bottom:10px;"><h3 style="color:var(--gold);font-size:0.95rem;">Champion of Champions</h3><p style="color:var(--text-dim);font-size:0.72rem;">Founding Members: James, Jacob, Freddie, Oliver, Jack, Tom</p></div>
+                <ol style="line-height:1.8;padding-left:18px;color:#c8e6c9;">
+                    <li>Leave early = chips discarded</li><li>New date set at end of evening</li><li>Min buy in £10</li><li>Texas Hold'em first game</li><li>Winner receives cup 🏆</li><li>Limoncello shot on sitting 🍋</li>
+                    <li style="margin-bottom:4px;">Chips: <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:3px;margin-top:3px;font-size:0.75rem;"><span style="background:var(--orange);color:white;padding:2px 6px;border-radius:4px;text-align:center;">3×1000 Org</span><span style="background:var(--purple);color:white;padding:2px 6px;border-radius:4px;text-align:center;">4×500 Purp</span><span style="background:#1a1a2e;color:white;padding:2px 6px;border-radius:4px;text-align:center;border:1px solid #555;">7×100 Blk</span><span style="background:var(--blue);color:white;padding:2px 6px;border-radius:4px;text-align:center;">5×50 Blue</span><span style="background:var(--green);color:white;padding:2px 6px;border-radius:4px;text-align:center;">5×25 Grn</span></div></li>
+                    <li>NO COINS</li><li>10:00 last buy ins</li><li>No Consoling</li><li>Host decides attire</li><li>New rules need majority</li><li>No coin trading</li><li>Suits last game 🎩</li><li>Blinds: 10 at base, 11th doubles, 3× rounds then double</li>
+                </ol>
+                <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);"><strong style="color:var(--gold);font-size:0.82rem;">Extra:</strong> No consulting · 2 decks · Rule broken = shot 🥃 · 3 min max between rounds · After 20:00 increments are 200</div>
+            </div>
+        </div>
+        <div id="hands-panel" class="hidden" style="margin-bottom:14px;">
+            <div class="card" style="max-height:320px;overflow-y:auto;">
+                <div style="text-align:center;margin-bottom:6px;font-family:'Playfair Display',serif;color:var(--gold);font-size:0.9rem;">Best → Worst</div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">1</div><div><div class="hand-name">Royal Flush</div><div class="hand-cards"><span class="suit-red">A♥ K♥ Q♥ J♥ 10♥</span></div><div class="hand-detail hidden">A, K, Q, J, 10 same suit. Best hand.</div></div></div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">2</div><div><div class="hand-name">Straight Flush</div><div class="hand-cards"><span class="suit-white">9♠ 8♠ 7♠ 6♠ 5♠</span></div><div class="hand-detail hidden">Five consecutive, same suit.</div></div></div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">3</div><div><div class="hand-name">Four of a Kind</div><div class="hand-cards"><span class="suit-white">K♠</span> <span class="suit-red">K♥</span> <span class="suit-white">K♣</span> <span class="suit-red">K♦</span></div><div class="hand-detail hidden">Four cards same rank.</div></div></div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">4</div><div><div class="hand-name">Full House</div><div class="hand-cards"><span class="suit-red">Q♥ Q♦</span> <span class="suit-white">Q♠ 8♣</span> <span class="suit-red">8♥</span></div><div class="hand-detail hidden">Three of a kind + pair.</div></div></div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">5</div><div><div class="hand-name">Flush</div><div class="hand-cards"><span class="suit-red">A♦ J♦ 9♦ 6♦ 3♦</span></div><div class="hand-detail hidden">Five same suit, not sequential.</div></div></div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">6</div><div><div class="hand-name">Straight</div><div class="hand-cards"><span class="suit-white">10♣</span> <span class="suit-red">9♦ 8♥</span> <span class="suit-white">7♠ 6♣</span></div><div class="hand-detail hidden">Five consecutive, mixed suits.</div></div></div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">7</div><div><div class="hand-name">Three of a Kind</div><div class="hand-cards"><span class="suit-white">7♠</span> <span class="suit-red">7♥ 7♦</span></div><div class="hand-detail hidden">Three same rank.</div></div></div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">8</div><div><div class="hand-name">Two Pair</div><div class="hand-cards"><span class="suit-red">J♥</span> <span class="suit-white">J♠</span> <span class="suit-red">4♦</span> <span class="suit-white">4♣</span></div><div class="hand-detail hidden">Two different pairs.</div></div></div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">9</div><div><div class="hand-name">One Pair</div><div class="hand-cards"><span class="suit-white">10♣</span> <span class="suit-red">10♦</span> <span class="suit-white">A♠</span></div><div class="hand-detail hidden">Two same rank.</div></div></div>
+                <div class="hand-row" onclick="this.querySelector('.hand-detail').classList.toggle('hidden')"><div class="hand-rank">10</div><div><div class="hand-name">High Card</div><div class="hand-cards"><span class="suit-white">A♠</span> <span class="suit-red">J♥ 8♦</span> <span class="suit-white">5♣</span></div><div class="hand-detail hidden">Highest card wins.</div></div></div>
+            </div>
+        </div>
+        <div class="card" style="margin-bottom:10px;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><span class="ace">A<br>♠</span><span style="font-size:0.92rem;font-weight:700;color:var(--text-bright);">Buy-in (£)</span></div><input type="number" id="poker-buyin" min="0" step="1" value="10" style="font-size:1.1rem;text-align:center;"></div>
+        <div class="card" style="margin-bottom:10px;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><span class="ace red">A<br>♥</span><span style="font-size:0.92rem;font-weight:700;color:var(--text-bright);">Players</span></div><div id="poker-profile-buttons" style="display:flex;flex-wrap:wrap;gap:8px;"></div></div>
+        <div id="poker-players-list"><div class="empty-state"><div class="empty-suits">♠ ♥ ♣ ♦</div>No players at the table yet</div></div>
+        <div id="poker-summary" class="hidden summary-bar"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;"><div><div style="font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold);" id="pot-players">0</div><div style="font-size:0.65rem;color:var(--text-dim);text-transform:uppercase;">♣ Players</div></div><div><div style="font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--green);" id="pot-paid">0</div><div style="font-size:0.65rem;color:var(--text-dim);text-transform:uppercase;">♠ Paid</div></div><div><div style="font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold);" id="pot-total">£0</div><div style="font-size:0.65rem;color:var(--text-dim);text-transform:uppercase;">♦ Pot</div></div></div></div>
+        <div id="poker-finals" class="hidden"><div class="card"><h3 style="margin:0 0 8px;color:var(--gold);display:flex;align-items:center;gap:8px;font-size:0.95rem;"><span class="ace">A<br>♣</span>Placements & Finals</h3><div style="display:flex;gap:6px;margin-bottom:12px;justify-content:center;flex-wrap:wrap;"><span style="font-size:0.68rem;color:#c8e6c9;background:rgba(0,0,0,0.25);padding:3px 9px;border-radius:20px;">🥇1st=3pts</span><span style="font-size:0.68rem;color:#c8e6c9;background:rgba(0,0,0,0.25);padding:3px 9px;border-radius:20px;">🥈🥉2-3rd=2pts</span><span style="font-size:0.68rem;color:#c8e6c9;background:rgba(0,0,0,0.25);padding:3px 9px;border-radius:20px;">4-5th=1pt</span></div><div id="finals-list"></div><button class="btn btn-gold" onclick="savePokerSession()" style="margin-top:10px;">♠ Save Session ♠</button></div></div>
+        <button class="btn" onclick="finishSetup()" id="setup-done" style="margin-top:10px;">♦ Continue to Final Amounts ♦</button>
+    </div>
+
+    <!-- STATS -->
+    <div id="tab-stats" class="section">
+        <div style="margin-bottom:14px;"><label>Select Player</label><select id="stats-select" onchange="renderStats()"><option value="">Choose a player</option></select></div>
+        <div id="stats-content"></div>
+    </div>
+
+    <!-- TIMER -->
+    <div id="tab-timer" class="section">
+        <div id="timer-setup"><div class="card"><h3 style="color:var(--gold);margin-bottom:14px;font-size:1rem;">⏱️ Blind Timer</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;"><div><label>Small Blind</label><input type="number" id="bl-sm" value="25" min="1"></div><div><label>Big Blind</label><input type="number" id="bl-bg" value="50" min="1"></div></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;"><div><label>Round (mins)</label><input type="number" id="bl-time" value="10" min="1" max="60"></div><div><label>Increase</label><select id="bl-mode"><option value="double">Double (×2)</option><option value="1.5">×1.5</option><option value="fixed">+Fixed</option></select></div></div>
+            <div id="bl-fixed-row" class="hidden" style="margin-bottom:10px;"><label>Fixed Amount</label><input type="number" id="bl-fixed" value="25" min="1"></div>
+            <button class="btn btn-gold" onclick="startTimer()">Start Timer 🔔</button>
+        </div></div>
+        <div id="timer-active" class="hidden">
+            <div class="blind-level" style="margin-bottom:14px;"><div style="font-size:0.65rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Level <span id="t-level">1</span></div><div class="blind-amount"><span id="t-sm">25</span> / <span id="t-bg">50</span></div><div class="blind-label">Small / Big Blind</div></div>
+            <div style="margin-bottom:18px;"><div class="timer-display" id="t-clock">10:00</div><div style="margin-top:8px;padding:0 16px;"><div style="background:rgba(0,0,0,0.2);border-radius:20px;height:6px;overflow:hidden;"><div id="t-bar" style="height:100%;background:linear-gradient(90deg,var(--gold),var(--green));border-radius:20px;transition:width 1s linear;width:100%;"></div></div></div></div>
+            <div style="text-align:center;margin-bottom:14px;font-size:0.78rem;color:var(--text-dim);">Next: <span id="t-next" style="color:var(--gold);font-weight:700;">50/100</span></div>
+            <div style="display:flex;gap:8px;"><button class="btn" onclick="togglePause()" id="t-pause" style="flex:1;">⏸️ Pause</button><button class="btn btn-ghost" onclick="resetTimer()" style="flex:1;">🔄 Reset</button></div>
+        </div>
+    </div>
+
+    <!-- BOARD -->
+    <div id="tab-board" class="section">
+        <div class="sub-tabs"><button class="sub-tab active" onclick="showBoard('lb')">🏆 Leaderboard</button><button class="sub-tab" onclick="showBoard('season')">🏅 Season</button><button class="sub-tab" onclick="showBoard('hist')">📋 History</button></div>
+        <div id="board-lb"></div><div id="board-season" class="hidden"></div><div id="board-hist" class="hidden"></div>
+    </div>
+
+    <!-- MORE -->
+    <div id="tab-more" class="section">
+        <div class="card" style="margin-bottom:10px;"><h3 style="color:var(--gold);margin-bottom:10px;font-size:0.95rem;">🔔 Next Poker Night</h3><input type="datetime-local" id="next-date" onchange="saveNextDate()" style="margin-bottom:8px;"><button class="btn btn-ghost" onclick="clearNextDate()" style="font-size:0.8rem;padding:8px;">Clear</button></div>
+        <div class="card" style="margin-bottom:10px;"><h3 style="color:var(--gold);margin-bottom:10px;font-size:0.95rem;">👥 Profiles</h3><div id="profiles-list" style="margin-bottom:10px;"></div><div style="display:grid;grid-template-columns:1fr auto;gap:8px;"><input type="text" id="add-name" placeholder="New player name"><button class="btn" onclick="addProfile()" style="width:auto;padding:12px 20px;">Add</button></div></div>
+        <div class="card" style="margin-bottom:10px;"><h3 style="color:var(--gold);margin-bottom:8px;font-size:0.95rem;">📱 Install</h3><p style="color:var(--text-dim);font-size:0.78rem;line-height:1.6;"><strong style="color:var(--text);">iPhone:</strong> Safari → Share → Add to Home Screen<br><strong style="color:var(--text);">Android:</strong> Chrome → ⋮ → Install</p></div>
+        <div class="card"><h3 style="color:var(--gold);margin-bottom:10px;font-size:0.95rem;">🗑️ Data</h3><button class="btn btn-ghost" onclick="if(confirm('Delete ALL poker data?'))clearAll()" style="color:var(--red);border-color:rgba(231,76,60,0.4);font-size:0.82rem;">Clear All Poker Data</button></div>
+    </div>
+
+    <!-- BOTTOM NAV -->
+    <nav class="bottom-nav">
+        <button class="nav-item active" data-tab="play"><span class="nav-icon">🃏</span>Play</button>
+        <button class="nav-item" data-tab="stats"><span class="nav-icon">📊</span>Stats</button>
+        <button class="nav-item" data-tab="timer"><span class="nav-icon">⏱️</span>Timer</button>
+        <button class="nav-item" data-tab="board"><span class="nav-icon">🏆</span>Board</button>
+        <button class="nav-item" data-tab="more"><span class="nav-icon">⚙️</span>More</button>
+    </nav>
+</div>
+
+<script>
+const FBC={apiKey:"AIzaSyDPcCZMfH10dtXpAGlDikDuYnsNhm0d_Vs",authDomain:"champion-of-champions.firebaseapp.com",projectId:"champion-of-champions",storageBucket:"champion-of-champions.firebasestorage.app",messagingSenderId:"373049286870",appId:"1:373049286870:web:b7a6f980ff1a56e8692977"};
+let db,groupCode=localStorage.getItem('pokerGroupCode')||null;
+try{firebase.initializeApp(FBC);db=firebase.firestore();}catch(e){}
+function gp(){return`groups/${groupCode}/data`;}
+const S={async get(k){if(!db||!groupCode)return null;try{const d=await db.collection(gp()).doc(k).get();return d.exists?{value:d.data().value}:null;}catch(e){return null;}},async set(k,v){if(!db||!groupCode)throw'';await db.collection(gp()).doc(k).set({value:v,updatedAt:new Date().toISOString()});},async del(k){if(!db||!groupCode)return;try{await db.collection(gp()).doc(k).delete();}catch(e){}}};
+let state={profiles:[],games:[],currentUser:null,nextDate:null},pokerPlayers=[],suits=['♠','♥','♣','♦'],acColors=['#fbbf24','#22c55e','#3b82f6','#ef4444','#a855f7','#f97316','#ec4899','#14b8a6'];
+
+// GROUP CODE
+function submitGroupCode(){const c=document.getElementById('group-code-input').value.trim();if(c.length<6){alert('Min 6 characters');return;}groupCode=c;localStorage.setItem('pokerGroupCode',c);verify();}
+async function verify(){if(!navigator.onLine){uStatus('off');showLogin();await loadData();return;}try{await db.collection(gp()).doc('_ping').set({test:true});uStatus('on');}catch(e){uStatus('off');}showLogin();await loadData();if(navigator.onLine&&localStorage.getItem('poker_sync')==='1')syncOff();}
+function showLogin(){document.getElementById('group-code-screen').classList.add('hidden');document.getElementById('login-screen').classList.remove('hidden');}
+function changeGroupCode(){if(!confirm('Switch group?'))return;localStorage.removeItem('pokerGroupCode');groupCode=null;state.currentUser=null;document.getElementById('main-app').classList.add('hidden');document.getElementById('login-screen').classList.add('hidden');document.getElementById('group-code-screen').classList.remove('hidden');}
+
+// DATA
+async function loadData(){try{const[p,g,d]=await Promise.all([S.get('profiles'),S.get('pokerGames'),S.get('nextPokerDate')]);if(p)state.profiles=JSON.parse(p.value);if(g)state.games=JSON.parse(g.value);if(d)state.nextDate=d.value;saveBk();}catch(e){loadBk();}renderPBtns();}
+async function saveData(){saveBk();if(!navigator.onLine){localStorage.setItem('poker_sync','1');uStatus('off');return;}try{await Promise.all([S.set('profiles',JSON.stringify(state.profiles)),S.set('pokerGames',JSON.stringify(state.games))]);localStorage.setItem('poker_sync','0');}catch(e){localStorage.setItem('poker_sync','1');}}
+function saveBk(){try{localStorage.setItem('poker_bk',JSON.stringify({profiles:state.profiles,games:state.games,nextDate:state.nextDate}));}catch(e){}}
+function loadBk(){try{const b=JSON.parse(localStorage.getItem('poker_bk'));if(b){state.profiles=b.profiles||[];state.games=b.games||[];state.nextDate=b.nextDate||null;}}catch(e){}}
+async function syncOff(){if(localStorage.getItem('poker_sync')!=='1')return;uStatus('sync');try{loadBk();await Promise.all([S.set('profiles',JSON.stringify(state.profiles)),S.set('pokerGames',JSON.stringify(state.games))]);localStorage.setItem('poker_sync','0');uStatus('on');}catch(e){uStatus('off');}}
+window.addEventListener('online',()=>{uStatus('on');syncOff();});window.addEventListener('offline',()=>uStatus('off'));
+function uStatus(s){const e=document.getElementById('fb-status');if(!e)return;e.textContent=s==='on'?'🟢':s==='sync'?'🔄':'📴';}
+
+// AUTH
+function renderPBtns(){const g=document.getElementById('profile-buttons-grid'),n=document.getElementById('no-profiles-msg');if(!state.profiles.length){g.innerHTML='';n.classList.remove('hidden');return;}n.classList.add('hidden');const lu=localStorage.getItem('poker_lastUser');g.innerHTML=state.profiles.map((p,i)=>{const c=acColors[i%8],il=p.name===lu;return`<button class="profile-btn ${il?'last':''}" onclick="loginUser('${p.name.replace(/'/g,"\\'")}')"><div class="profile-avatar" style="background:${c};">${p.name[0].toUpperCase()}</div><div><div style="font-weight:700;color:var(--text-bright);font-size:0.88rem;">${p.name}</div>${il?'<div style="font-size:0.62rem;color:var(--text-dim);">Last played</div>':''}</div></button>`;}).join('');}
+async function createProfile(){const n=document.getElementById('new-user-name').value.trim(),e=document.getElementById('new-user-email').value.trim();if(!n){alert('Enter your name');return;}if(state.profiles.find(p=>p.name===n)){alert('Exists');return;}state.profiles.push({name:n,email:e,createdAt:new Date().toISOString()});state.currentUser={name:n,email:e};await saveData();showApp();}
+function loginUser(n){const u=state.profiles.find(p=>p.name===n);if(u){state.currentUser=u;showApp();}}
+function showApp(){document.getElementById('login-screen').classList.add('hidden');document.getElementById('main-app').classList.remove('hidden');document.getElementById('user-display').textContent=state.currentUser.name;localStorage.setItem('poker_lastUser',state.currentUser.name);renderPPBtns();renderLB();renderHist();renderProfiles();populateStats();updateCD();}
+async function logoutUser(){if(!confirm('Logout?'))return;state.currentUser=null;localStorage.removeItem('poker_lastUser');document.getElementById('main-app').classList.add('hidden');document.getElementById('login-screen').classList.remove('hidden');renderPBtns();}
+
+// NAV
+document.querySelectorAll('.nav-item').forEach(n=>{n.addEventListener('click',()=>{document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));n.classList.add('active');document.getElementById('tab-'+n.dataset.tab).classList.add('active');});});
+function togglePanel(id){const p=document.getElementById(id+'-panel'),o=id==='rules'?'hands':'rules';document.getElementById(o+'-panel').classList.add('hidden');p.classList.toggle('hidden');}
+
+// POKER
+function renderPPBtns(){const c=document.getElementById('poker-profile-buttons');if(!c)return;if(!state.profiles.length){c.innerHTML='<div style="color:var(--orange);font-size:0.78rem;padding:8px;background:rgba(0,0,0,0.2);border-radius:8px;border:1px dashed var(--border);text-align:center;">⚠️ No profiles — add in ⚙️ More</div>';return;}const a=pokerPlayers.map(p=>p.name);c.innerHTML=state.profiles.map(p=>{const i=a.includes(p.name);return`<button onclick="${i?`rmPlayer('${p.name.replace(/'/g,"\\'")}')`:`addPlayer('${p.name.replace(/'/g,"\\'")}')`}" style="padding:6px 11px;border-radius:8px;font-size:0.8rem;font-weight:600;cursor:pointer;border:1px solid ${i?'var(--green)':'var(--border)'};transition:all 0.15s;background:${i?'rgba(76,175,80,0.15)':'rgba(0,0,0,0.2)'};color:${i?'var(--green)':'var(--gold)'};">${i?'✅ ':'♠ '}${p.name}</button>`;}).join('');}
+function addPlayer(n){if(pokerPlayers.find(p=>p.name===n))return;const b=parseFloat(document.getElementById('poker-buyin').value)||0;if(b<=0){alert('Set buy-in first');return;}pokerPlayers.push({name:n,boughtIn:true,buyIns:1,buyInPerUnit:b});renderPlayers();}
+function rmPlayer(n){const i=typeof n==='number'?n:pokerPlayers.findIndex(p=>p.name===n);if(i>=0){pokerPlayers.splice(i,1);renderPlayers();}}
+function renderPlayers(){const l=document.getElementById('poker-players-list'),s=document.getElementById('poker-summary');if(!pokerPlayers.length){l.innerHTML='<div class="empty-state"><div class="empty-suits">♠ ♥ ♣ ♦</div>No players at the table yet</div>';s.classList.add('hidden');renderPPBtns();return;}s.classList.remove('hidden');const paid=pokerPlayers.filter(p=>p.buyIns>0),tot=pokerPlayers.reduce((a,p)=>a+(p.buyIns*p.buyInPerUnit),0);document.getElementById('pot-players').textContent=pokerPlayers.length;document.getElementById('pot-paid').textContent=paid.length;document.getElementById('pot-total').textContent='£'+tot.toFixed(0);l.innerHTML=pokerPlayers.map((p,i)=>{const t=p.buyIns*p.buyInPerUnit,ok=p.buyIns>0,su=suits[i%4],rd=su==='♥'||su==='♦';return`<div class="player-card ${ok?'paid':''}"><div style="display:flex;align-items:center;gap:8px;"><div class="ace ${rd?'red':''}" style="font-size:0.5rem;">A<br>${su}</div><div style="flex:1;"><div style="font-weight:700;color:var(--text-bright);font-size:0.9rem;">${p.name}</div><div style="font-size:0.78rem;margin-top:1px;color:${ok?'var(--green)':'var(--orange)'};">${ok?'✅ £'+t.toFixed(0)+' ('+p.buyIns+'×)':'❌ Not Paid'}</div></div><div style="display:flex;align-items:center;gap:4px;"><button onclick="chgBuy(${i},-1)" style="background:rgba(0,0,0,0.3);color:#c8e6c9;border:1px solid var(--border);width:28px;height:28px;border-radius:6px;font-size:1rem;cursor:pointer;">−</button><span style="font-weight:700;min-width:16px;text-align:center;color:var(--gold);font-size:0.85rem;">${p.buyIns}</span><button onclick="chgBuy(${i},1)" style="background:var(--felt-light);color:white;border:none;width:28px;height:28px;border-radius:6px;font-size:1rem;cursor:pointer;">+</button><button onclick="rmPlayer(${i})" style="background:transparent;color:var(--text-dim);border:1px solid var(--border);padding:4px 8px;border-radius:6px;font-size:0.72rem;cursor:pointer;margin-left:2px;">✕</button></div></div></div>`;}).join('');renderPPBtns();}
+function chgBuy(i,d){const n=pokerPlayers[i].buyIns+d;if(n<0)return;pokerPlayers[i].buyIns=n;pokerPlayers[i].boughtIn=n>0;renderPlayers();}
+function finishSetup(){if(pokerPlayers.length<2){alert('Add at least 2 players');return;}document.getElementById('setup-done').classList.add('hidden');document.getElementById('poker-finals').classList.remove('hidden');const mx=Math.min(pokerPlayers.length,5),fl=document.getElementById('finals-list');fl.innerHTML=pokerPlayers.map((p,i)=>{const t=p.buyIns*p.buyInPerUnit;let o='<option value="0">—</option>';for(let j=1;j<=mx;j++){const pt=j===1?3:j<=3?2:1,md=j===1?'🥇':j===2?'🥈':j===3?'🥉':'';o+=`<option value="${j}">${md}${j}${j===1?'st':j===2?'nd':j===3?'rd':'th'} (${pt}pt)</option>`;}return`<div style="background:rgba(0,0,0,0.18);border-radius:10px;padding:10px;margin-bottom:8px;border:1px solid var(--border);"><div style="font-weight:700;color:var(--text-bright);margin-bottom:6px;display:flex;align-items:center;gap:6px;font-size:0.9rem;"><span class="ace ${i%2===1?'red':''}" style="font-size:0.4rem;width:22px;height:30px;">A<br>${suits[i%4]}</span>${p.name} <span style="color:var(--text-dim);font-size:0.78rem;font-weight:400;">£${t.toFixed(0)}</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><div><label>Place</label><select id="pl-${i}">${o}</select></div><div><label>Final £</label><input type="number" id="fn-${i}" min="0" step="0.01" value="${t}"></div></div></div>`;}).join('');}
+async function savePokerSession(){const pl=pokerPlayers.map((_,i)=>parseInt(document.getElementById(`pl-${i}`).value)||0),used=pl.filter(p=>p>0);if(used.length!==new Set(used).size){alert('Each placement must be unique');return;}const res=pokerPlayers.map((p,i)=>{const tb=p.buyIns*p.buyInPerUnit,fa=parseFloat(document.getElementById(`fn-${i}`).value)||0,pc=pl[i];let pt=0;if(pc===1)pt=3;else if(pc>=2&&pc<=3)pt=2;else if(pc>=4&&pc<=5)pt=1;return{name:p.name,buyIns:p.buyIns,buyInPerUnit:p.buyInPerUnit,buyIn:tb,finalAmount:fa,profitLoss:fa-tb,placement:pc,placementPoints:pt};});const bi=parseFloat(document.getElementById('poker-buyin').value),w=res.find(p=>p.placement===1);state.games.push({sport:'Poker',gameType:'poker-session',date:new Date().toISOString(),buyIn:bi,players:res,winner:w?w.name:res.reduce((m,p)=>p.profitLoss>m.profitLoss?p:m,res[0]).name});await saveData();confetti();alert('Session saved! 🎉');pokerPlayers=[];document.getElementById('poker-buyin').value='10';renderPlayers();document.getElementById('setup-done').classList.remove('hidden');document.getElementById('poker-finals').classList.add('hidden');renderHist();renderLB();populateStats();}
+
+// CONFETTI
+function confetti(){const cols=['#f0d060','#4caf50','#e74c3c','#3B82F6','#FF6B00','#8B5CF6','#ec4899','#fff'];for(let i=0;i<50;i++){const e=document.createElement('div');e.className='confetti';e.style.left=Math.random()*100+'vw';e.style.background=cols[~~(Math.random()*cols.length)];e.style.animationDuration=(Math.random()*2+1.5)+'s';e.style.animationDelay=(Math.random()*0.5)+'s';e.style.borderRadius=Math.random()>0.5?'50%':'2px';e.style.width=(Math.random()*7+4)+'px';e.style.height=(Math.random()*7+4)+'px';document.body.appendChild(e);setTimeout(()=>e.remove(),4000);}}
+
+// STATS
+function populateStats(){const s=document.getElementById('stats-select');s.innerHTML='<option value="">Choose a player</option>'+state.profiles.map(p=>`<option value="${p.name}">${p.name}</option>`).join('');if(state.currentUser)s.value=state.currentUser.name;renderStats();}
+function renderStats(){const name=document.getElementById('stats-select').value,c=document.getElementById('stats-content');if(!name){c.innerHTML='<div class="empty-state"><div class="empty-suits">♠ ♥ ♣ ♦</div>Select a player</div>';return;}const pg=state.games.filter(g=>g.players&&g.players.find(p=>p.name===name)).map(g=>({...g,me:g.players.find(p=>p.name===name)}));if(!pg.length){c.innerHTML='<div class="empty-state"><div class="empty-suits">♠ ♥ ♣ ♦</div>No games for '+name+'</div>';return;}
+const tpl=pg.reduce((s,g)=>s+(g.me.profitLoss||0),0),wins=pg.filter(g=>g.me.placement===1).length,placed=pg.filter(g=>g.me.placement>0),avgF=placed.length?(placed.reduce((s,g)=>s+g.me.placement,0)/placed.length):0,best=Math.max(...pg.map(g=>g.me.profitLoss||0)),worst=Math.min(...pg.map(g=>g.me.profitLoss||0)),rebuys=pg.reduce((s,g)=>s+((g.me.buyIns||1)-1),0);
+let cs=0,bs=0,cold=0,wc=0;pg.forEach(g=>{if(g.me.placement===1){cs++;cold=0;if(cs>bs)bs=cs;}else{cold++;cs=0;if(cold>wc)wc=cold;}});const lw=pg.length>0&&pg[pg.length-1].me.placement===1,st=lw?'fire':'ice',sc=lw?cs:cold;
+c.innerHTML=`<div class="stat-grid"><div class="stat-box"><div class="stat-value" style="color:${tpl>=0?'var(--green)':'var(--red)'};">${tpl>=0?'+':''}£${tpl.toFixed(2)}</div><div class="stat-label">Total P/L</div></div><div class="stat-box"><div class="stat-value">${pg.length}</div><div class="stat-label">Sessions</div></div><div class="stat-box"><div class="stat-value">${wins}</div><div class="stat-label">Wins</div></div><div class="stat-box"><div class="stat-value">${avgF>0?avgF.toFixed(1):'—'}</div><div class="stat-label">Avg Finish</div></div></div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">${sc>0?`<span class="badge ${st==='fire'?'badge-fire':'badge-ice'}">${st==='fire'?'🔥':'🧊'} ${sc} game ${st==='fire'?'win':'losing'} streak</span>`:''}${bs>=2?`<span class="badge badge-gold">⭐ Best: ${bs} wins</span>`:''}${rebuys>0?`<span class="badge badge-gold">💰 ${rebuys} rebuys</span>`:''}</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;"><div class="card" style="text-align:center;padding:12px;border-color:rgba(76,175,80,0.3);"><div style="font-size:1.2rem;">🤑</div><div style="font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:900;color:var(--green);margin-top:3px;">+£${best.toFixed(2)}</div><div style="font-size:0.65rem;color:var(--text-dim);margin-top:3px;">Best Night</div></div><div class="card" style="text-align:center;padding:12px;border-color:rgba(231,76,60,0.3);"><div style="font-size:1.2rem;">💀</div><div style="font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:900;color:var(--red);margin-top:3px;">${worst>=0?'+':''}£${worst.toFixed(2)}</div><div style="font-size:0.65rem;color:var(--text-dim);margin-top:3px;">Worst Night</div></div></div>
+<div class="card" style="margin-bottom:14px;padding:14px;"><h3 style="color:var(--gold);font-size:0.88rem;margin-bottom:10px;">📈 Profit/Loss Over Time</h3><canvas id="pl-chart" height="180"></canvas></div>
+<div class="card" style="padding:14px;"><h3 style="color:var(--gold);font-size:0.88rem;margin-bottom:10px;">🆚 Head to Head</h3><div id="h2h-list"></div></div>`;
+drawChart(name,pg);renderH2H(name);}
+function drawChart(name,pg){const cv=document.getElementById('pl-chart');if(!cv)return;const ctx=cv.getContext('2d');let rt=0;const lb=pg.map(g=>{const d=new Date(g.date);return d.toLocaleDateString('en-GB',{day:'numeric',month:'short'});}),dt=pg.map(g=>{rt+=(g.me.profitLoss||0);return rt;});if(window._plc)window._plc.destroy();window._plc=new Chart(ctx,{type:'line',data:{labels:lb,datasets:[{data:dt,borderColor:'#f0d060',backgroundColor:'rgba(240,208,96,0.08)',fill:true,tension:0.3,pointRadius:4,pointBackgroundColor:dt.map(v=>v>=0?'#4caf50':'#e74c3c'),borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:'#7fa888',font:{size:9}},grid:{color:'rgba(45,107,69,0.15)'}},y:{ticks:{color:'#7fa888',font:{size:9},callback:v=>'£'+v},grid:{color:'rgba(45,107,69,0.15)'}}}}});}
+function renderH2H(name){const el=document.getElementById('h2h-list'),opp={};state.games.forEach(g=>{if(!g.players)return;const me=g.players.find(p=>p.name===name);if(!me||!me.placement)return;g.players.forEach(o=>{if(o.name===name||!o.placement)return;if(!opp[o.name])opp[o.name]={w:0,l:0,s:0};opp[o.name].s++;if(me.placement<o.placement)opp[o.name].w++;else if(me.placement>o.placement)opp[o.name].l++;});});const s=Object.entries(opp).sort((a,b)=>b[1].s-a[1].s);if(!s.length){el.innerHTML='<div style="color:var(--text-dim);text-align:center;font-size:0.82rem;padding:10px;">No H2H data yet</div>';return;}el.innerHTML=s.map(([o,d])=>`<div class="h2h-card"><div class="h2h-vs"><div class="h2h-player"><div style="font-weight:700;font-size:0.85rem;color:var(--text-bright);">${name}</div><div class="h2h-score" style="color:var(--green);">${d.w}</div></div><div style="color:var(--text-dim);font-size:0.78rem;font-weight:600;">vs</div><div class="h2h-player"><div style="font-weight:700;font-size:0.85rem;color:var(--text-bright);">${o}</div><div class="h2h-score" style="color:var(--red);">${d.l}</div></div></div><div style="text-align:center;font-size:0.65rem;color:var(--text-dim);margin-top:4px;">${d.s} sessions</div></div>`).join('');}
+
+// TIMER
+let T={on:false,paused:false,iv:null,lvl:1,sec:0,total:0,blinds:[]};
+document.getElementById('bl-mode').addEventListener('change',e=>{document.getElementById('bl-fixed-row').classList.toggle('hidden',e.target.value!=='fixed');});
+function genBlinds(){const sm=parseInt(document.getElementById('bl-sm').value)||25,bg=parseInt(document.getElementById('bl-bg').value)||50,mode=document.getElementById('bl-mode').value,fx=parseInt(document.getElementById('bl-fixed').value)||25,b=[{s:sm,b:bg}];for(let i=1;i<20;i++){const p=b[i-1];if(mode==='double')b.push({s:p.s*2,b:p.b*2});else if(mode==='1.5')b.push({s:Math.round(p.s*1.5),b:Math.round(p.b*1.5)});else b.push({s:p.s+fx,b:p.b+fx});}return b;}
+function startTimer(){T.blinds=genBlinds();T.lvl=1;T.total=parseInt(document.getElementById('bl-time').value)*60;T.sec=T.total;T.on=true;T.paused=false;document.getElementById('timer-setup').classList.add('hidden');document.getElementById('timer-active').classList.remove('hidden');updTimer();T.iv=setInterval(tick,1000);}
+function tick(){if(T.paused)return;T.sec--;if(T.sec<=0){T.lvl++;T.sec=T.total;try{const a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=0.3;o.start();o.stop(a.currentTime+0.3);}catch(e){}}updTimer();}
+function updTimer(){const b=T.blinds[T.lvl-1]||T.blinds[T.blinds.length-1],nx=T.blinds[T.lvl]||{s:'—',b:'—'};document.getElementById('t-level').textContent=T.lvl;document.getElementById('t-sm').textContent=b.s;document.getElementById('t-bg').textContent=b.b;document.getElementById('t-next').textContent=nx.s+' / '+nx.b;const m=Math.floor(T.sec/60),s=T.sec%60,el=document.getElementById('t-clock');el.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');el.className='timer-display'+(T.sec<=30?' danger':T.sec<=60?' warning':'');document.getElementById('t-bar').style.width=(T.sec/T.total)*100+'%';}
+function togglePause(){T.paused=!T.paused;document.getElementById('t-pause').textContent=T.paused?'▶️ Resume':'⏸️ Pause';}
+function resetTimer(){clearInterval(T.iv);T.on=false;document.getElementById('timer-setup').classList.remove('hidden');document.getElementById('timer-active').classList.add('hidden');}
+
+// BOARD
+function showBoard(t){['lb','season','hist'].forEach(x=>{document.getElementById('board-'+x).classList.toggle('hidden',x!==t);});document.querySelectorAll('.sub-tab').forEach((b,i)=>{const tabs=['lb','season','hist'];b.classList.toggle('active',tabs[i]===t);});}
+function renderLB(){const el=document.getElementById('board-lb'),st={};state.games.forEach(g=>{if(!g.players)return;g.players.forEach(p=>{if(!st[p.name])st[p.name]={pts:0,w:0,g:0,pl:0};st[p.name].g++;st[p.name].pl+=(p.profitLoss||0);if(p.placementPoints!==undefined){st[p.name].pts+=p.placementPoints;if(p.placement===1)st[p.name].w++;}else if(g.winner===p.name){st[p.name].w++;st[p.name].pts+=3;}});});const s=Object.entries(st).sort((a,b)=>b[1].pts-a[1].pts||b[1].pl-a[1].pl);if(!s.length){el.innerHTML='<div class="empty-state"><div class="empty-suits">♠ ♥ ♣ ♦</div>No data yet</div>';renderSeason(st,s);return;}el.innerHTML=s.map(([n,d],i)=>{const md=i===0?'🥇':i===1?'🥈':i===2?'🥉':'';return`<div class="lb-row ${i===0?'first':''}"><div class="lb-pos">${md||(i+1)}</div><div style="flex:1;"><div style="font-weight:700;color:var(--text-bright);">${n}</div><div style="font-size:0.75rem;color:var(--text-dim);">${d.g} games · ${d.w} wins · <span style="color:${d.pl>=0?'var(--green)':'var(--red)'};">${d.pl>=0?'+':''}£${d.pl.toFixed(2)}</span></div></div><div style="font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--gold);font-weight:900;">${d.pts}</div></div>`;}).join('');renderSeason(st,s);}
+function renderSeason(st,s){const el=document.getElementById('board-season');if(!state.games.length){el.innerHTML='<div class="empty-state"><div class="empty-suits">♠ ♥ ♣ ♦</div>Season data after sessions</div>';return;}const y=new Date().getFullYear(),maxPts=s.length?Math.max(...s.map(x=>x[1].pts)):1;el.innerHTML=`<div class="card" style="text-align:center;margin-bottom:14px;padding:18px;"><div style="font-size:0.65rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Season ${y}</div><div style="font-family:'Playfair Display',serif;font-size:2rem;font-weight:900;color:var(--gold);">${state.games.length}</div><div style="font-size:0.72rem;color:var(--text-dim);">Sessions Played</div></div>${s.map(([n,d],i)=>{const wr=d.g?((d.w/d.g)*100).toFixed(0):0,bar=Math.min((d.pts/maxPts)*100,100);return`<div style="margin-bottom:10px;"><div style="display:flex;justify-content:space-between;margin-bottom:3px;"><span style="font-weight:700;color:var(--text-bright);font-size:0.85rem;">${i===0?'👑 ':''}${n}</span><span style="font-family:'Playfair Display',serif;color:var(--gold);font-weight:900;font-size:0.9rem;">${d.pts}pts</span></div><div style="background:rgba(0,0,0,0.2);border-radius:20px;height:7px;overflow:hidden;"><div style="height:100%;width:${bar}%;background:linear-gradient(90deg,var(--gold),var(--green));border-radius:20px;transition:width 0.5s;"></div></div><div style="font-size:0.65rem;color:var(--text-dim);margin-top:2px;">${d.w} wins · ${wr}% · ${d.pl>=0?'+':''}£${d.pl.toFixed(2)}</div></div>`;}).join('')}`;}
+function renderHist(){const el=document.getElementById('board-hist');if(!state.games.length){el.innerHTML='<div class="empty-state"><div class="empty-suits">♠ ♥ ♣ ♦</div>No sessions yet</div>';return;}el.innerHTML=[...state.games].reverse().map(g=>{const d=new Date(g.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),pl=g.players.slice().sort((a,b)=>(a.placement||99)-(b.placement||99)).map(p=>{const md=p.placement===1?'🥇':p.placement===2?'🥈':p.placement===3?'🥉':p.placement?p.placement+'th':'—',pt=p.placementPoints?`+${p.placementPoints}pt${p.placementPoints>1?'s':''}`:'';return`<div style="display:flex;justify-content:space-between;padding:2px 0;font-size:0.82rem;"><span>${md} ${p.name}</span><span style="color:${p.profitLoss>=0?'var(--green)':'var(--red)'};">${p.profitLoss>=0?'+':''}£${p.profitLoss.toFixed(2)} ${pt?'<span style="color:var(--gold);font-size:0.72rem;">('+pt+')</span>':''}</span></div>`;}).join('');return`<div class="history-item"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="color:var(--gold);font-weight:700;font-size:0.88rem;">🃏 Poker Night</span><span style="color:var(--text-dim);font-size:0.75rem;">${d}</span></div><div style="font-size:0.78rem;margin-bottom:4px;color:var(--text-dim);">Buy-in: £${g.buyIn.toFixed(2)}</div>${pl}</div>`;}).join('');}
+
+// NEXT DATE
+async function saveNextDate(){const v=document.getElementById('next-date').value;state.nextDate=v;saveBk();try{await S.set('nextPokerDate',v);}catch(e){}updateCD();}
+async function clearNextDate(){state.nextDate=null;document.getElementById('next-date').value='';saveBk();try{await S.del('nextPokerDate');}catch(e){}updateCD();}
+function updateCD(){const sec=document.getElementById('countdown-section');if(!state.nextDate){sec.classList.add('hidden');return;}const t=new Date(state.nextDate),n=new Date();if(t<=n){sec.classList.add('hidden');return;}sec.classList.remove('hidden');const df=t-n,d=Math.floor(df/864e5),h=Math.floor((df%864e5)/36e5),m=Math.floor((df%36e5)/6e4);document.getElementById('cd-d').textContent=d;document.getElementById('cd-h').textContent=h;document.getElementById('cd-m').textContent=m;document.getElementById('cd-text').textContent=t.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+' at '+t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});if(state.nextDate)document.getElementById('next-date').value=state.nextDate;}
+setInterval(updateCD,60000);
+
+// SETTINGS
+function renderProfiles(){const el=document.getElementById('profiles-list');if(!state.profiles.length){el.innerHTML='<p style="color:var(--text-dim);font-size:0.82rem;">No profiles.</p>';return;}el.innerHTML=state.profiles.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:rgba(0,0,0,0.1);border-radius:8px;margin-bottom:5px;border:1px solid var(--border);"><span style="font-weight:600;font-size:0.88rem;">${p.name}</span><button onclick="delProfile('${p.name.replace(/'/g,"\\'")}')" style="background:none;border:none;color:var(--red);cursor:pointer;font-size:0.78rem;">Remove</button></div>`).join('');}
+async function addProfile(){const n=document.getElementById('add-name').value.trim();if(!n)return;if(state.profiles.find(p=>p.name===n)){alert('Exists');return;}state.profiles.push({name:n,email:'',createdAt:new Date().toISOString()});document.getElementById('add-name').value='';await saveData();renderProfiles();renderPPBtns();populateStats();}
+async function delProfile(n){if(!confirm(`Remove ${n}?`))return;state.profiles=state.profiles.filter(p=>p.name!==n);await saveData();renderProfiles();renderPPBtns();}
+async function clearAll(){await S.del('pokerGames');localStorage.removeItem('poker_bk');state.games=[];renderHist();renderLB();populateStats();alert('Cleared!');}
+
+// INIT
+if(groupCode){document.getElementById('group-code-screen').classList.add('hidden');verify();}
+</script>
+</body>
+</html>
